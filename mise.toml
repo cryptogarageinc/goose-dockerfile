@@ -1,0 +1,77 @@
+[tools]
+go = "1.27"
+ghalint = "1"
+pinact = "5"
+hadolint = "2"
+shellcheck = "latest"
+osv-scanner = "latest"
+tombi = "latest"
+# toolchainを共通化するため、go:で指定している
+"go:github.com/evilmartians/lefthook/v2" = "2"
+"go:github.com/zricethezav/gitleaks/v8" = "8"
+"go:github.com/google/yamlfmt/cmd/yamlfmt" = "latest"
+"go:github.com/rhysd/actionlint/cmd/actionlint" = "1"
+
+[settings]
+lockfile = true
+minimum_release_age = "3d"
+
+[vars]
+GOTOOLCHAIN = "local"
+
+[tasks."install:lefthook"]
+run = "lefthook install"
+
+[tasks.format]
+depends = ["format:yaml", "format:toml"]
+
+[tasks."format:yaml"]
+run = "yamlfmt"
+
+[tasks."format:toml"]
+run = "tombi format ."
+
+[tasks.lint]
+depends = ["lint:gha", "hadolint"]
+
+[tasks."lint:fix"]
+depends = ["lint:fix:gha", "hadolint"]
+
+[tasks."lint:gha"]
+run = [
+  "actionlint",
+  "ghalint run",
+]
+
+[tasks."lint:fix:gha"]
+run = [
+  "pinact run",
+  { "task" = "lint:gha" },
+]
+
+[tasks."lint:actionlint"]
+run = ["actionlint"]
+
+[tasks."lint:ghalint"]
+run = ["ghalint run", "ghalint act"]
+
+[tasks."lint:pinact"]
+run = ["pinact run"]
+
+[tasks."pinact:update"]
+run = ["pinact -u"]
+
+[tasks.hadolint]
+run = [
+  "hadolint -c .hadolint.yml Dockerfile --failure-threshold error",
+  "hadolint -c .hadolint.yml platform.dockerfile --failure-threshold error",
+]
+
+[tasks."docker:build-platform:check"]
+run = [
+  "docker buildx build --platform linux/amd64,linux/arm64 -f platform.dockerfile -t goose-dockerfile:latest --load .",
+  "osv-scanner scan image goose-dockerfile:latest",
+]
+
+[tasks."docker:build-platform:push"]
+run = "docker buildx build --platform linux/amd64,linux/arm64 -f platform.dockerfile --push ."

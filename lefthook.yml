@@ -1,0 +1,41 @@
+# see: https://lefthook.dev/configuration/index.html
+
+lefthook: mise exec -- lefthook
+min_version: 2.0.0
+
+pre-push:
+  commands:
+    gitleaks:
+      run: mise exec -- gitleaks git --log-opts="origin/master..HEAD" -v --no-banner
+      priority: 1
+
+pre-commit:
+  piped: true
+  commands:
+    gitleaks:
+      run: mise exec -- gitleaks git --pre-commit --staged
+      priority: 1
+    toml-format:
+      glob: '*.{toml}'
+      run: mise run format:toml
+      tags: [format, toml]
+      stage_fixed: true
+      priority: 2
+    yaml-format:
+      glob: '*.{yaml,yml}'
+      run: mise run format:yaml
+      tags: [format, yaml]
+      stage_fixed: true
+      priority: 2
+    gha-lint:
+      glob: '.github/{actions,workflows}/**/*.{yaml,yml}'
+      run: mise run lint:gha
+      tags: [lint, yaml, gha]
+      stage_fixed: true
+      priority: 3
+    docker-lint:
+      glob: '{Dockerfile,platform.dockerfile}'
+      run: mise run lint:hadolint
+      tags: [lint, docker]
+      stage_fixed: true
+      priority: 3
